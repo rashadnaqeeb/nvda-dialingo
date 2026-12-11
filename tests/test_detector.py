@@ -828,6 +828,23 @@ class ForeignScriptPieceTests(unittest.TestCase):
 		# A number set apart by a space is the sentence's to read.
 		self.assertEqual(d.tagged("Windows 11"), [("en_US", "Windows"), (None, " 11")])
 
+	def test_digits_of_its_script_go_with_it_wherever_they_stand(self):
+		# The default's voice may not read them at all: IBM TTS reading English is silent on "१२३" (issue 15).
+		d = detector("en_US", ["ne_NP"])
+		self.assertEqual(d.tagged("१२३ किताब"), [("ne_NP", "१२३ किताब")])
+		self.assertEqual(d.tagged("किताब १२३"), [("ne_NP", "किताब १२३")])
+		self.assertEqual(d.tagged("किताब १२३. Done"), [("ne_NP", "किताब १२३"), (None, ". Done")])
+
+	def test_digits_of_a_script_alone_take_its_language(self):
+		d = detector("en_US", ["ne_NP"])
+		self.assertEqual(d.tagged("१२३"), [("ne_NP", "१२३")])
+		self.assertEqual(d.tagged("१२३ ४५६."), [("ne_NP", "१२३ ४५६"), (None, ".")])
+		self.assertEqual(d.tagged("Page ४, see 12"), [(None, "Page "), ("ne_NP", "४"), (None, ", see 12")])
+		self.assertEqual(d.character("१"), "ne_NP")
+		self.assertIsNone(d.character("5"))
+		# Without a voice for the script, the default keeps them.
+		self.assertEqual(detector("en_US", ["fr_FR"]).tagged("१२३"), [(None, "१२३")])
+
 	def test_a_piece_too_short_to_guess_takes_the_first_configured_language(self):
 		d = detector("ru_RU", ["en_US", "it_IT"])
 		self.assertEqual(d.tagged("песня.ogg"), [(None, "песня."), ("en_US", "ogg")])

@@ -220,9 +220,24 @@ def plain(text):
 	return text.translate(_plain_table())
 
 
+# A digit of one script: Devanagari ०-९, Arabic-Indic ٠-٩, Bengali, Thai. Script Common digits (0-9, full
+# width, mathematical) are read by any voice; these only by a voice of their script, as letters are. IBM TTS
+# reading English is silent on "१२३" (issue 15).
+_SCRIPT_DIGIT = regex.compile(r"[\p{Nd}--\p{Zyyy}]", regex.V1)
+
+
+def is_script_digit(c):
+	return bool(_SCRIPT_DIGIT.match(c))
+
+
+def is_written(c):
+	"""A letter, or a digit of a script: a character only a voice of its script can read."""
+	return c.isalpha() or is_script_digit(c)
+
+
 def may_leave_latin(text):
-	"""Whether Latin-default text can hold a letter of another script at all: nothing below U+0300 is one."""
-	return any(ord(c) >= 0x300 and c.isalpha() for c in text)
+	"""Whether Latin-default text can hold a character of another script at all: nothing below U+0300 is one."""
+	return any(ord(c) >= 0x300 and is_written(c) for c in text)
 
 
 def is_text(piece):

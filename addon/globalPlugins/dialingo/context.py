@@ -46,7 +46,7 @@ import textInfos
 from logHandler import log
 
 from mlang import table as T
-from mlang.scripts import base
+from mlang.scripts import base, is_written
 from mlang.sequence import LineStrings
 
 from . import lock
@@ -506,11 +506,12 @@ class UnitContext:
 			return False
 
 	def line_at(self, info):
-		"""(the unit's line TextInfo, its text, the unit's offset in it), or None where the line has no letter."""
+		"""(the unit's line TextInfo, its text, the unit's offset in it), or None where the line has no letter
+		or digit of a script."""
 		line = info.copy()
 		line.expand(textInfos.UNIT_LINE)
 		text = line.text
-		if not text or not any(c.isalpha() for c in text):
+		if not text or not any(is_written(c) for c in text):
 			return None
 		return line, text, self.offset_in(line, text, info)
 

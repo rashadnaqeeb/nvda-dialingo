@@ -643,7 +643,7 @@ class Detector:
 		plain = S.plain(text)
 		if plain != text:
 			return restyled(self.tagged(plain), text)
-		if self.mode == MODE_OFF or not text or not any(c.isalpha() for c in text):
+		if self.mode == MODE_OFF or not text or not any(S.is_written(c) for c in text):
 			return [(None, text)]
 		if text.strip().lower() in self.reader_words:
 			return [(None, text)]
@@ -783,7 +783,9 @@ class Detector:
 			if lang is None:
 				runs.append((None, piece))
 				continue
-			last = max(i for i, c in enumerate(piece) if c.isalpha()) + 1
+			# Digits of the piece's script go with it wherever they stand ("किताब १२३"): the default's voice may
+			# not read them at all.
+			last = max(i for i, c in enumerate(piece) if S.is_written(c)) + 1
 			# A mark after the last letter (a virama, a separate accent) belongs to that letter, and so do
 			# digits written against it.
 			while last < len(piece) and unicodedata.category(piece[last]).startswith("M"):
@@ -908,7 +910,7 @@ class Detector:
 		script alone, as letter_language() reads a letter standing alone in a line, in the configured
 		spelling, or None for the default's scripts."""
 		text = S.plain(text)
-		if self.mode == MODE_OFF or not any(c.isalpha() for c in text):
+		if self.mode == MODE_OFF or not any(S.is_written(c) for c in text):
 			return None
 		if self.default_script == "Latn" and not S.may_leave_latin(text):
 			return None
@@ -917,17 +919,22 @@ class Detector:
 		foreign = [s for s, _, _ in segs if s is not None]
 		if len(foreign) != 1:
 			return None
-		lang = self.letter_language(foreign[0], next(c for c in text if c.isalpha()))
+		lang = self.letter_language(foreign[0], next(c for c in text if S.is_written(c)))
 		return self.tag_of(lang) if lang else None
 
 	def lone_letter(self, scripts_here, piece):
 		"""(base language, start, end) for a piece in a script the default does not write that holds one
 		letter: the letter with the marks after it and the digits written against it ("x64", "3D"), read in
 		letter_language(), and the punctuation around it left to the default voice. None where the whole
-		piece stays with the default voice."""
+		piece stays with the default voice. A piece of digits of the script and no letter ("१२३", "१२३ ४५६")
+		is read the same way, whole."""
 		first = next((i for i, c in enumerate(piece) if c.isalpha()), None)
 		if first is None:
-			return None
+			digits = [i for i, c in enumerate(piece) if S.is_script_digit(c)]
+			if not digits:
+				return None
+			lang = self.letter_language(scripts_here, piece[digits[0]])
+			return None if lang is None else (lang, digits[0], digits[-1] + 1)
 		lang = self.letter_language(scripts_here, piece[first])
 		if lang is None:
 			return None
